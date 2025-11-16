@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Kansas School District Enrollment Change (2015 → 2024)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- Leaflet CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha512-Xd4I0TSLXP3zGLp2DED45hYKjGx5cPjqxrTfyt0YIu8Y7aG8BqbH5w6UvG9ezU1uVx4YqOlI+0MQjvfBPX0eITQ=="
+    crossorigin=""/>
+
+  <style>
+    body { margin:0; padding:0; }
+    #map { position:absolute; top:0; bottom:0; right:0; left:0; }
+    .info { padding: 6px 8px; background: white; background: rgba(255,255,255,0.8); box-shadow: 0 0 15px rgba(0,0,0,0.2); border-radius: 5px; }
+    .legend { line-height: 18px; color: #555; }
+  </style>
+</head>
+<body>
+
+<div id="map"></div>
+
+<!-- Leaflet JS -->
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+  integrity="sha512-DYR9r1bQfjwHm9V+9zUV7z6C9/0u3bgYxOwFpMjGy/Ys0mRzgLOYz2SfnxFoN7B7+5apZ6xEk1mLgaF58hJ0Rg=="
+  crossorigin=""></script>
+
+<!-- Load GeoJSON and data asynchronously -->
+<script>
+// Replace the URL below with the raw GeoJSON file in your repo or remote URL
+const geojsonUrl = "USD_enrollment_change_2015_2024.geojson";
+
+fetch(geojsonUrl)
+  .then(response => response.json())
+  .then(data => {
+    const map = L.map('map').setView([38.5, -98.0], 6);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // Determine color based on percent change
+    function getColor(d) {
+      return d > 50  ? '#084594' :
+             d > 20  ? '#2171b5' :
+             d > 5   ? '#4292c6' :
+             d > 0   ? '#6baed6' :
+             d === 0 ? '#ffffff' :
+             d > -5  ? '#fcae91' :
+             d > -20 ? '#fb6a4a' :
+                        '#cb181d';
+    }
+
+    function style(feature) {
+      return {
+        fillColor: getColor(feature.properties.pct_change),
+        weight: 0.5,
+        opacity: 1,
+        color: 'black',
+        fillOpacity: 0.7
+      };
+    }
+
+    function onEachFeature(feature, layer) {
+      const name = feature.properties.NAME;
+      const usd = feature.properties.USD;
+      const pct = feature.properties.pct_change !== null ? feature.properties.pct_change.toFixed(1) : "N/A";
+      layer.bindPopup(`<strong>${name} (USD ${usd})</strong><br/>Change 2015→24: ${pct}%`);
+    }
+
+    L.geoJSON(data, {
+      style: style,
+      onEachFeature: onEachFeature
+    }).addTo(map);
+
+    // Add legend
+    const legend = L.control({position: 'bottomright'});
+    legend.onAdd = function (map) {
+      const div = L.DomUtil.create('div', 'info legend');
+      const grades = [-20, -5, 0, 5, 20, 50];
+      const labels = [];
+      for (let i = 0; i < grades.length; i++) {
+        const from = grades[i];
+        const to   = grades[i+1];
+        labels.push(
+          '<i style="background:' + getColor(from + 0.1) + '"></i> ' +
+          from + (to ? '&nbsp;to&nbsp;' + to : '+')
+        );
+      }
+      div.innerHTML = labels.join('<br>');
+      return div;
+    };
+    legend.addTo(map);
+
+  })
+  .catch(err => console.error("Failed to load GeoJSON:", err));
+
+</script>
+
+</body>
+</html>
